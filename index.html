@@ -3,33 +3,163 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14284a">
+  <meta name="theme-color" content="#101e33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pincode">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Spelbegeleider voor Pincode. Gooi, vergelijk de hints en raad je eigen vier cijfers. Voor 1 tot 4 spelers.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
   <title>Pincode</title>
-  <style>
-    html,body{margin:0;min-height:100%;background:#0f1f3a;color:#f7fbff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-    .loading{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}
-    .loading strong{font-size:22px}
-    .loading span{display:block;margin-top:8px;color:#b9c8dd}
-  </style>
 </head>
 <body>
-  <div class="loading"><div><strong>Pincode laden…</strong><span>De nieuwste versie wordt opgehaald.</span></div></div>
-  <script>
-  (async()=>{
-    try{
-      const response=await fetch('./app.html?v=5',{cache:'no-store'});
-      if(!response.ok) throw new Error('HTTP '+response.status);
-      let html=await response.text();
-      const enhancementScript='<script src="./refresh.js?v=5"></'+'script>';
-      html=html.replace('</body>', enhancementScript+'\n</body>');
-      document.open();
-      document.write(html);
-      document.close();
-    }catch(error){
-      console.error(error);
-      document.body.innerHTML='<div class="loading"><div><strong>Kon Pincode niet laden</strong><span>Controleer je internetverbinding en probeer opnieuw.</span><p><button onclick="location.reload()" style="margin-top:14px;padding:12px 16px;border:0;border-radius:12px;font-weight:700">Opnieuw proberen</button></p></div>';
-    }
-  })();
-  </script>
+  <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="backspace" viewBox="0 0 24 24"><path d="M21 5H8l-6 7 6 7h13Z M11 9l6 6m-6 0 6-6"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M20 4v6h-6m6 0-2.5-3.1a8 8 0 1 0 2.2 8.1"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="m10 2-.7 2.4-2 .9L5 4.4 2.8 8l1.8 1.8v4.4L2.8 16 5 19.6l2.3-.9 2 .9L10 22h4l.7-2.4 2-.9 2.3.9 2.2-3.6-1.8-1.8V9.8L21.2 8 19 4.4l-2.3.9-2-.9L14 2Z"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1.5 1-2 1.5-2 2.5m0 3h.01"/></symbol>
+    <symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 1 1-10 0V3ZM7 5H3v2q0 4 4 4m10-6h4v2q0 4-4 4M12 14v4m-4 3h8l-1-3H9Z"/></symbol>
+  </svg>
+  <div class="wrap">
+    <header>
+      <div class="brand"><img src="./icons/mark.svg" alt="" width="34" height="34">Pincode</div>
+      <div class="actions">
+        <button class="icon" id="rulesBtn" aria-label="Spelregels" title="Spelregels"><svg><use href="#help"/></svg></button>
+        <button class="icon" id="refreshAppBtn" aria-label="Vernieuwen" title="Vernieuwen"><svg><use href="#reload"/></svg></button>
+        <button class="icon" id="settingsBtn" aria-label="Instellingen" title="Instellingen"><svg><use href="#gear"/></svg></button>
+      </div>
+    </header>
+    <noscript>Schakel JavaScript in om Pincode te spelen.</noscript>
+    <p id="startup">Pincode openen…</p>
+    <div id="storageWarning" class="warning" role="alert" hidden></div>
+    <div id="updateNotice" class="notice" role="status" hidden></div>
+    <main>
+      <section id="setup" hidden>
+        <div class="card saved" id="savedCard" hidden>
+          <div><p class="eyebrow" id="savedLabel"></p><h2 id="savedTitle"></h2><p id="savedNames"></p></div>
+          <button class="primary" id="resumeBtn">Hervatten</button>
+        </div>
+        <form class="card" id="newGame" autocomplete="off">
+          <div class="setup-heading">
+            <div><h1>Nieuw spel</h1><p class="muted">Pak de vier dobbelstenen erbij.</p></div>
+            <div class="illustration" aria-hidden="true">
+              <i class="die one"></i><i class="die two"></i><i class="die three"></i><i class="die four"></i>
+            </div>
+          </div>
+          <fieldset>
+            <legend>Aantal spelers</legend>
+            <div class="segments">
+              <label><input type="radio" name="count" value="1"><span>1</span></label>
+              <label><input type="radio" name="count" value="2" checked><span>2</span></label>
+              <label><input type="radio" name="count" value="3"><span>3</span></label>
+              <label><input type="radio" name="count" value="4"><span>4</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Spelers <small>namen optioneel</small></legend>
+            <div id="playerInputs" class="names"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Moeilijkheid</legend>
+            <div class="levels">
+              <label><input type="radio" name="difficulty" value="easy" checked><span>Makkelijk<small>Vier unieke cijfers</small></span></label>
+              <label><input type="radio" name="difficulty" value="hard"><span>Moeilijk<small>Herhaling mag</small></span></label>
+            </div>
+          </fieldset>
+          <button class="primary full" id="startBtn" type="submit">Start spel <svg><use href="#arrow"/></svg></button>
+        </form>
+      </section>
+      <section id="game" hidden>
+        <section class="card game-card" id="playing">
+          <div class="row heading">
+            <p class="eyebrow" id="roundTitle"></p>
+            <button type="button" class="quiet" id="resetBtn">Spel stoppen</button>
+          </div>
+          <div id="rollCard">
+            <h1 id="throwerText" tabindex="-1"></h1>
+            <p class="muted">Gooi de dobbelstenen en kies de volgorde.</p>
+            <div id="rollPad" class="pad"></div>
+            <button class="primary full" id="scoreBtn" disabled>Toon hints <svg><use href="#arrow"/></svg></button>
+          </div>
+          <div id="resultsCard" hidden>
+            <div class="row rolled"><div><p id="rollLabel"></p><h1 id="currentRoll" tabindex="-1"></h1></div>
+              <button id="editRoll" class="secondary">Wijzig worp</button>
+            </div>
+            <table class="hints" aria-label="Hints per speler">
+              <thead><tr><th>Speler</th><th class="exact">✓ Juist</th><th class="near">? Elders</th><th>Fouten</th></tr></thead>
+              <tbody id="resultsBody"></tbody>
+            </table>
+            <p class="legend"><span><b class="exact">✓</b> Juiste plek</span><span><b class="near">?</b> Goed cijfer, andere plek</span></p>
+            <div class="row guesses"><h2>Pincode raden</h2><small id="progress" role="status"></small></div>
+            <div id="guessPlayers"></div>
+            <button class="primary full" id="finishRoundBtn">Ronde afronden</button>
+          </div>
+        </section>
+        <section class="card winner" id="winnerCard" hidden>
+          <svg id="cup" aria-hidden="true"><use href="#trophy"/></svg>
+          <p class="eyebrow" id="endRound"></p>
+          <h1 id="winnerTitle" tabindex="-1"></h1>
+          <p id="winnerText"></p>
+          <button class="primary full" id="againBtn">Nog een potje</button>
+          <button id="winnerResetBtn" class="quiet">Terug naar start</button>
+        </section>
+        <section id="historyCard" class="card history" hidden>
+          <h2>Vorige rondes</h2>
+          <div id="history"></div>
+        </section>
+      </section>
+    </main>
+    <footer><span id="installStatus" role="status">Op dit toestel</span><span>Pincode · v6.0</span></footer>
+  </div>
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <div class="row"><h2 id="settingsTitle">Instellingen</h2><button class="icon" data-close aria-label="Sluiten"><svg><use href="#cross"/></svg></button></div>
+    <label class="field">Kleurschema
+      <select id="pincodeThemeSelect">
+        <option value="midnight">Nachtblauw</option><option value="light">Licht</option><option value="forest">Bosgroen</option><option value="purple">Paars</option>
+      </select>
+    </label>
+    <label class="switch"><span>Scherm wakker houden</span><input id="pincodeKeepAwake" type="checkbox" role="switch"></label>
+    <p class="small" id="wakeStatus" role="status"></p>
+    <p class="warning" id="settingsWarning" role="alert" hidden></p>
+    <div id="testing" hidden>
+      <h3>Testcontrole</h3>
+      <p class="small">Alleen voor de spelleider. Hiermee zie je de geheime codes van alle spelers.</p>
+      <button id="showSecrets" class="secondary full">Codes bekijken</button>
+    </div>
+    <button class="primary full" data-close>Klaar</button>
+  </dialog>
+  <dialog id="secretDialog" aria-labelledby="testTitle">
+    <h2 id="testTitle">Testcontrole</h2>
+    <p class="small">Houd dit scherm uit het zicht van de spelers.</p>
+    <div id="secretList"></div>
+    <button class="primary full" data-close autofocus>Codes verbergen</button>
+  </dialog>
+  <dialog id="rules" aria-labelledby="rulesTitle">
+    <div class="row"><h2 id="rulesTitle">Zo speel je</h2><button class="icon" data-close aria-label="Sluiten"><svg><use href="#cross"/></svg></button></div>
+    <ol>
+      <li>Iedere speler krijgt een eigen geheime code van vier cijfers. Een nul vooraan mag ook.</li>
+      <li>De speler aan de beurt gooit vier dobbelstenen en kiest de volgorde. Voer die worp voor iedereen in.</li>
+      <li>Vergelijk de hints. <b class="exact">✓ Juist</b> telt cijfers op de juiste plek. <b class="near">? Elders</b> telt goede cijfers op een andere plek. Elk cijfer telt hooguit één keer per positie.</li>
+      <li>Geef de telefoon door. Iedereen mag één keer raden of overslaan. Zodra iedereen heeft gekozen, verschijnen de uitslagen. Na drie foute gokken ben je uitgeschakeld.</li>
+      <li>Wie de eigen code raadt, wint. Raden meerdere spelers hun code in dezelfde ronde, dan winnen ze samen.</li>
+    </ol>
+    <button class="primary full" data-close>Begrepen</button>
+  </dialog>
+  <dialog id="guessDialog" aria-labelledby="guessName">
+    <div class="row"><h2 id="guessName"></h2><button class="icon" data-close aria-label="Sluiten"><svg><use href="#cross"/></svg></button></div>
+    <p class="small">Voer je eigen gok in. Na bevestiging staat hij vast.</p>
+    <div id="guessPad" class="pad"></div>
+    <button class="primary full" id="submitGuess" disabled>Gok vastleggen</button>
+  </dialog>
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p class="muted" id="confirmText"></p>
+    <div class="confirm-actions"><button data-close class="secondary" id="cancelBtn" autofocus>Terug</button><button id="confirmBtn" class="primary"></button></div>
+  </dialog>
 </body>
 </html>
